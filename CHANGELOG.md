@@ -1,5 +1,15 @@
 # Change Log
 
+## [0.3.0] - 2026-12-29
+### Added
+- Added `Getch::try_new()` and `Getch::restore()`.
+- `Getch::new()` now accepts files and pipes on Unix.
+### Changed
+- Switched to Rust 2024 (requires Rust 1.85 or later).
+### Fixed
+- Fixed panics when changing terminal settings on Unix.
+- Fixed panics on malformed or incomplete escape sequences.
+
 ## [0.2.0] - 2024-02-03
 ### Added
 - Document for docs (#15)
