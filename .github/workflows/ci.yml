@@ -5,26 +5,64 @@ on:
     branches:
       - main
   pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
 
 jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - name: Format
+        run: cargo fmt --all -- --check
+      - name: Check documentation
+        run: cargo rustdoc -- -D warnings
+      - uses: taiki-e/install-action@v2.91.9
+        with:
+          tool: cargo-deny
+      - name: Check dependencies
+        run: cargo deny check
+
+  msrv:
+    runs-on: ubuntu-latest
+    env:
+      RUSTUP_TOOLCHAIN: "1.85.0"
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install the MSRV and Windows targets
+        run: rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal --no-self-update --target x86_64-pc-windows-msvc,x86_64-pc-windows-gnu
+      - run: cargo check --all-targets
+      - name: Check Windows dependencies on the MSRV
+        run: cargo check --all-targets --target x86_64-pc-windows-msvc --target x86_64-pc-windows-gnu
+
   build:
+    name: Build and test (${{ matrix.target }})
     strategy:
       fail-fast: false
-
       matrix:
-        platform:
+        include:
           - { target: x86_64-pc-windows-msvc, os: windows-latest }
+          - { target: x86_64-pc-windows-gnu, os: windows-latest }
           - { target: x86_64-unknown-linux-gnu, os: ubuntu-latest }
-          - { target: x86_64-apple-darwin, os: macos-latest }
-          - { target: x86_64-pc-windows-gnu, os: windows-latest, host: -x86_64-pc-windows-gnu }
-
-    runs-on: ${{ matrix.platform.os }}
-
+          - { target: x86_64-apple-darwin, os: macos-26-intel }
+          - { target: aarch64-apple-darwin, os: macos-latest }
+    runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v3
-
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - name: Add the Windows GNU target
+        if: matrix.target == 'x86_64-pc-windows-gnu'
+        run: rustup target add ${{ matrix.target }}
       - name: Build
-        run: cargo build --verbose
-
+        run: cargo build --all-targets --target ${{ matrix.target }}
+      - name: Test
+        run: cargo test --target ${{ matrix.target }}
       - name: Clippy
-        run: cargo clippy
+        run: cargo clippy --all-targets --target ${{ matrix.target }} -- -D warnings

@@ -1,16 +1,18 @@
-extern crate getch_rs;
 use getch_rs::{Getch, Key};
+use std::io::{self, IsTerminal};
 
-fn main() {
+fn main() -> io::Result<()> {
     let g = Getch::new();
 
     println!("press `q` to exit");
 
     loop {
-        match g.getch() {
-            Ok(Key::Char('q')) => break,
-            Ok(key) => println!("{:?}", key),
-            Err(e) => println!("{}", e),
+        match g.getch()? {
+            Key::Char('q') => break,
+            // A zero-byte read at the end of a pipe is reported as Ctrl+Z.
+            Key::Ctrl('z') if !io::stdin().is_terminal() => break,
+            key => println!("{key:?}"),
         }
     }
+    g.restore()
 }
